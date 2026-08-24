@@ -1,5 +1,5 @@
 """
-《本草纲目》古籍智能问答系统 - FastAPI 后端（LangGraph Agent 版）
+《本草纲目》古籍智能问答系统 - FastAPI 后端
 """
 import re
 import sys
