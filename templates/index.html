@@ -1,0 +1,460 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>本草纲目 · 古籍智能问答</title>
+    <style>
+        :root {
+            --bg: #1a1a2e;
+            --card: #16213e;
+            --accent: #0f3460;
+            --gold: #d4a574;
+            --text: #e0e0e0;
+            --text-secondary: #a0a0a0;
+            --border: #2a2a4a;
+            --success: #4caf84;
+            --warn: #e8a838;
+            --danger: #e05555;
+        }
+
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+
+        body {
+            font-family: "Microsoft YaHei", "PingFang SC", -apple-system, sans-serif;
+            background: var(--bg);
+            color: var(--text);
+            min-height: 100vh;
+            line-height: 1.7;
+        }
+
+        .container {
+            max-width: 900px;
+            margin: 0 auto;
+            padding: 20px;
+        }
+
+        /* 头部 */
+        .header {
+            text-align: center;
+            padding: 40px 0 20px;
+            border-bottom: 1px solid var(--border);
+            margin-bottom: 30px;
+        }
+
+        .header h1 {
+            font-size: 2rem;
+            color: var(--gold);
+            letter-spacing: 4px;
+            font-weight: normal;
+        }
+
+        .header p {
+            color: var(--text-secondary);
+            font-size: 0.9rem;
+            margin-top: 8px;
+        }
+
+        /* 说明卡片 */
+        .guide {
+            display: flex;
+            gap: 16px;
+            margin-bottom: 24px;
+            flex-wrap: wrap;
+        }
+
+        .guide-card {
+            flex: 1;
+            min-width: 200px;
+            background: var(--card);
+            border: 1px solid var(--border);
+            border-radius: 10px;
+            padding: 16px;
+        }
+
+        .guide-card .icon { font-size: 1.5rem; margin-bottom: 6px; }
+        .guide-card h3 { font-size: 1rem; margin-bottom: 4px; }
+        .guide-card p { color: var(--text-secondary); font-size: 0.85rem; }
+
+        /* 输入区 */
+        .search-box {
+            background: var(--card);
+            border: 1px solid var(--border);
+            border-radius: 12px;
+            padding: 20px;
+            margin-bottom: 24px;
+        }
+
+        .search-box form {
+            display: flex;
+            gap: 10px;
+        }
+
+        .search-box input[type="text"] {
+            flex: 1;
+            padding: 14px 18px;
+            border: 1px solid var(--border);
+            border-radius: 8px;
+            background: var(--bg);
+            color: var(--text);
+            font-size: 1rem;
+            outline: none;
+            transition: border-color 0.2s;
+        }
+
+        .search-box input[type="text"]:focus {
+            border-color: var(--gold);
+        }
+
+        .search-box button {
+            padding: 14px 28px;
+            background: var(--accent);
+            color: var(--gold);
+            border: 1px solid var(--border);
+            border-radius: 8px;
+            font-size: 1rem;
+            cursor: pointer;
+            transition: all 0.2s;
+            white-space: nowrap;
+        }
+
+        .search-box button:hover {
+            background: #1a4a7a;
+            border-color: var(--gold);
+        }
+
+        /* 快捷示例 */
+        .examples {
+            display: flex;
+            gap: 8px;
+            margin-top: 12px;
+            flex-wrap: wrap;
+        }
+
+        .example-tag {
+            padding: 5px 14px;
+            background: var(--bg);
+            border: 1px solid var(--border);
+            border-radius: 20px;
+            color: var(--text-secondary);
+            font-size: 0.85rem;
+            cursor: pointer;
+            transition: all 0.2s;
+            text-decoration: none;
+        }
+
+        .example-tag:hover {
+            border-color: var(--gold);
+            color: var(--gold);
+        }
+
+        /* 意图提示 */
+        .intent-badge {
+            display: inline-block;
+            padding: 6px 16px;
+            border-radius: 20px;
+            font-size: 0.85rem;
+            margin-bottom: 16px;
+        }
+
+        .intent-herb {
+            background: rgba(76, 175, 132, 0.15);
+            color: var(--success);
+            border: 1px solid rgba(76, 175, 132, 0.3);
+        }
+
+        .intent-symptom {
+            background: rgba(232, 168, 56, 0.15);
+            color: var(--warn);
+            border: 1px solid rgba(232, 168, 56, 0.3);
+        }
+
+        /* 回答区 */
+        .answer-card {
+            background: var(--card);
+            border: 1px solid var(--border);
+            border-radius: 12px;
+            padding: 24px;
+            margin-bottom: 20px;
+        }
+
+        .answer-card .markdown {
+            font-size: 0.95rem;
+            line-height: 1.9;
+        }
+
+        .answer-card .markdown h3 {
+            color: var(--gold);
+            font-size: 1.1rem;
+            margin: 16px 0 8px;
+            padding-bottom: 4px;
+            border-bottom: 1px solid var(--border);
+        }
+
+        .answer-card .markdown hr {
+            border: none;
+            border-top: 1px solid var(--border);
+            margin: 16px 0;
+        }
+
+        /* 溯源区 */
+        .sources {
+            background: var(--card);
+            border: 1px solid var(--border);
+            border-radius: 12px;
+            padding: 20px;
+        }
+
+        .sources h3 {
+            color: var(--text);
+            font-size: 1rem;
+            margin-bottom: 12px;
+        }
+
+        .source-item {
+            background: var(--bg);
+            border: 1px solid var(--border);
+            border-radius: 8px;
+            padding: 14px;
+            margin-bottom: 10px;
+            font-size: 0.85rem;
+        }
+
+        .source-item .meta {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 8px;
+            color: var(--text-secondary);
+            font-size: 0.8rem;
+        }
+
+        .source-item .meta .score {
+            color: var(--gold);
+            font-family: monospace;
+        }
+
+        .source-item .content {
+            color: var(--text);
+            font-size: 0.9rem;
+            max-height: 200px;
+            overflow-y: auto;
+            white-space: pre-wrap;
+            line-height: 1.7;
+        }
+
+        /* 底部 */
+        .footer {
+            text-align: center;
+            padding: 30px 0;
+            color: var(--text-secondary);
+            font-size: 0.8rem;
+            border-top: 1px solid var(--border);
+            margin-top: 30px;
+        }
+
+        .footer .warn {
+            color: var(--warn);
+        }
+
+        /* 空状态 */
+        .empty-state {
+            text-align: center;
+            padding: 60px 0;
+            color: var(--text-secondary);
+        }
+
+        .empty-state .icon {
+            font-size: 3rem;
+            margin-bottom: 12px;
+            opacity: 0.5;
+        }
+
+        /* 响应式 */
+        @media (max-width: 600px) {
+            .container { padding: 12px; }
+            .header h1 { font-size: 1.5rem; }
+            .search-box form { flex-direction: column; }
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <!-- 头部 -->
+        <div class="header">
+            <h1>🌿 本草纲目 · 古籍智能问答</h1>
+            <p>基于 RAG 检索增强生成 · 明代李时珍 · 东方医药巨典</p>
+        </div>
+
+        <!-- 使用说明 -->
+        <div class="guide">
+            <div class="guide-card">
+                <div class="icon">🔍</div>
+                <h3>药材查询</h3>
+                <p>输入草药名称，查看古籍记载的形态、气味、主治、附方等信息</p>
+            </div>
+            <div class="guide-card">
+                <div class="icon">💊</div>
+                <h3>病症查询</h3>
+                <p>描述身体不适症状，检索古籍中记载的对应草药和配伍方案</p>
+            </div>
+        </div>
+
+        <!-- 输入区 -->
+        <div class="search-box">
+            <form id="query-form" method="POST" action="/query/stream">
+                <input type="text" name="q" id="q-input" value="{{ result.query if result else '' }}"
+                       placeholder="例如：金银花 / 咳嗽痰多咽喉肿痛 / 头痛发热恶寒"
+                       autocomplete="off" autofocus>
+                <button type="submit" id="submit-btn">🔍 查询</button>
+            </form>
+            <div class="examples">
+                <a href="javascript:void(0)" onclick="queryExample('甘草')" class="example-tag">甘草</a>
+                <a href="javascript:void(0)" onclick="queryExample('人参')" class="example-tag">人参</a>
+                <a href="javascript:void(0)" onclick="queryExample('附子')" class="example-tag">附子</a>
+                <a href="javascript:void(0)" onclick="queryExample('咳嗽痰多咽喉肿痛')" class="example-tag">咳嗽痰多</a>
+                <a href="javascript:void(0)" onclick="queryExample('腹痛腹泻消化不良')" class="example-tag">腹痛腹泻</a>
+                <a href="javascript:void(0)" onclick="queryExample('失眠多梦心悸不安')" class="example-tag">失眠多梦</a>
+            </div>
+        </div>
+
+        <!-- 结果区 -->
+        <div id="result-area">
+        {% if result %}
+            <span class="intent-badge {{ 'intent-herb' if result.intent == 'herb_query' else 'intent-symptom' }}">
+                {% if result.intent == 'herb_query' %}
+                    📌 药材查询
+                    {% if result.herb_name %} → {{ result.herb_name }}{% endif %}
+                {% else %}
+                    💊 病症问诊
+                {% endif %}
+            </span>
+
+            {% if result.answer %}
+                <div class="answer-card">
+                    <div class="markdown">{{ result.answer | replace('\n', '<br>') | safe }}</div>
+                </div>
+
+                <div class="sources">
+                    <h3>📖 检索原文溯源（共 {{ result.total_chunks }} 个相关片段）</h3>
+                    {% for chunk in result.chunks %}
+                    <div class="source-item">
+                        <div class="meta">
+                            <span>{{ chunk.herb_name }} · {{ chunk.chunk_type }}</span>
+                            <span class="score">相关度 {{ "%.3f" | format(chunk.score) }}</span>
+                        </div>
+                        <div class="content">{{ chunk.content }}</div>
+                    </div>
+                    {% endfor %}
+                </div>
+            {% else %}
+                <div style="text-align:center;padding:40px;color:var(--text-secondary);">
+                    ⚠️ 未检索到相关古籍内容，请尝试更具体的描述
+                </div>
+            {% endif %}
+        {% else %}
+            <div class="empty-state">
+                <div class="icon">📚</div>
+                <p>输入药材名称或病症描述，开始探索《本草纲目》</p>
+            </div>
+        {% endif %}
+        </div>
+
+        <!-- 底部 -->
+        <div class="footer">
+            <p class="warn">⚠️ 本系统仅作古籍文献检索参考，所有内容来源于《本草纲目》原文记载，不构成医疗诊断或用药建议。身体不适请前往正规医疗机构就诊。</p>
+        </div>
+    </div>
+
+    <script>
+        const form = document.getElementById('query-form');
+        const input = document.getElementById('q-input');
+        const submitBtn = document.getElementById('submit-btn');
+        const resultArea = document.getElementById('result-area');
+
+        form.addEventListener('submit', async (e) => {
+            e.preventDefault();
+            const query = input.value.trim();
+            if (!query) return;
+
+            submitBtn.disabled = true;
+            submitBtn.textContent = '⏳ 检索中...';
+
+            // 准备结果区域
+            let html = '';
+            let metaReceived = false;
+            let sourcesData = [];
+            let intentClass = 'intent-herb';
+
+            try {
+                const resp = await fetch('/query/stream', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+                    body: 'q=' + encodeURIComponent(query),
+                });
+
+                const reader = resp.body.getReader();
+                const decoder = new TextDecoder();
+                let buffer = '';
+
+                while (true) {
+                    const { done, value } = await reader.read();
+                    if (done) break;
+
+                    buffer += decoder.decode(value, { stream: true });
+                    const lines = buffer.split('\n');
+                    buffer = lines.pop() || '';
+
+                    for (const line of lines) {
+                        if (!line.startsWith('data: ')) continue;
+                        const data = line.slice(6);
+                        if (data === '[DONE]') continue;
+
+                        try {
+                            const msg = JSON.parse(data);
+                            if (msg.type === 'meta') {
+                                metaReceived = true;
+                                intentClass = msg.intent === 'herb_query' ? 'intent-herb' : msg.intent === 'symptom_query' ? 'intent-symptom' : '';
+                                html = `<span class="intent-badge ${intentClass}">
+                                    ${msg.label === '药材查询' ? '📌' : '💊'} ${msg.label}
+                                    ${msg.herb_name ? ' → ' + msg.herb_name : ''}
+                                </span>
+                                <div class="answer-card"><div class="markdown" id="stream-text"></div></div>`;
+                                resultArea.innerHTML = html;
+                            } else if (msg.type === 'text') {
+                                const el = document.getElementById('stream-text');
+                                if (el) el.innerHTML += msg.content.replace(/\n/g, '<br>');
+                            } else if (msg.type === 'sources') {
+                                sourcesData = msg.data;
+                                submitBtn.textContent = '🔍 查询';
+                                submitBtn.disabled = false;
+                                // 渲染溯源
+                                if (sourcesData.length > 0) {
+                                    let srcHtml = '<div class="sources"><h3>📖 检索原文溯源（共 ' + sourcesData.length + ' 个相关片段）</h3>';
+                                    for (const s of sourcesData) {
+                                        srcHtml += `<div class="source-item">
+                                            <div class="meta"><span>${s.herb_name} · ${s.chunk_type}</span>
+                                            <span class="score">相关度 ${s.score.toFixed(3)}</span></div>
+                                            <div class="content">${s.content}</div></div>`;
+                                    }
+                                    srcHtml += '</div>';
+                                    resultArea.innerHTML += srcHtml;
+                                }
+                            }
+                        } catch {}
+                    }
+                }
+            } catch (err) {
+                submitBtn.textContent = '🔍 查询';
+                submitBtn.disabled = false;
+                resultArea.innerHTML = '<div style="text-align:center;padding:40px;color:var(--text-secondary);">⚠️ 连接出错，请重试</div>';
+            }
+        });
+
+        function queryExample(text) {
+            input.value = text;
+            form.dispatchEvent(new Event('submit'));
+        }
+    </script>
+</body>
+</html>

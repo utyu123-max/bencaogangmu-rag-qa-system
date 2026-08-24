@@ -1,0 +1,36 @@
+# ===== 密钥与本地配置（绝不能上传）=====
+.env
+.env.*
+!.env.example
+
+# ===== Python 环境 =====
+.venv/
+venv/
+__pycache__/
+*.py[cod]
+*.egg-info/
+.pytest_cache/
+
+# ===== 可重建的构建产物（不建议上传）=====
+# Chroma 向量库，可运行 build_vector.py 重建
+vector_db/
+# 离线依赖包
+wheels/
+dist/
+build/
+
+# ===== IDE / 系统文件 =====
+.idea/
+.vscode/
+*.swp
+.DS_Store
+Thumbs.db
+
+# ===== 项目内隐私 =====
+# 本地工作记忆
+.workbuddy/
+*.log
+
+# ===== 数据（按需决定）=====
+# data/ 建议保留上传（核心数据，18M）
+# data/row/ 若含未清洗原始数据可考虑排除

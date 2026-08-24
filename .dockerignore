@@ -1,0 +1,12 @@
+__pycache__/
+*.pyc
+.venv/
+venv/
+.env
+vector_db/
+.git/
+.vscode/
+.workbuddy/
+*.md
+uv.lock
+wheels/

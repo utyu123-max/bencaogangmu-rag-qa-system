@@ -1,0 +1,11 @@
+chromadb
+rank-bm25
+jieba
+dashscope
+opencc-python-reimplemented
+python-dotenv
+fastapi
+uvicorn
+jinja2
+langgraph
+python-multipart

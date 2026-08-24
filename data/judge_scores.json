@@ -1,0 +1,182 @@
+[
+  {
+    "id": 1,
+    "query": "甘草别名是什么",
+    "intent": "herb_query",
+    "score": 2.0
+  },
+  {
+    "id": 2,
+    "query": "人参长什么样",
+    "intent": "herb_query",
+    "score": 2.0
+  },
+  {
+    "id": 3,
+    "query": "黄连气味归经",
+    "intent": "herb_query",
+    "score": 9.0
+  },
+  {
+    "id": 4,
+    "query": "金银花主治什么",
+    "intent": "herb_query",
+    "score": 0.0
+  },
+  {
+    "id": 5,
+    "query": "附子的附方有哪些",
+    "intent": "herb_query",
+    "score": 7.0
+  },
+  {
+    "id": 6,
+    "query": "甘草使用禁忌",
+    "intent": "herb_query",
+    "score": 8.0
+  },
+  {
+    "id": 7,
+    "query": "当归有什么功效",
+    "intent": "herb_query",
+    "score": 10.0
+  },
+  {
+    "id": 8,
+    "query": "枸杞的别称",
+    "intent": "out_of_domain",
+    "score": 0.0
+  },
+  {
+    "id": 9,
+    "query": "大黄性味如何",
+    "intent": "herb_query",
+    "score": 9.0
+  },
+  {
+    "id": 10,
+    "query": "半夏有毒吗",
+    "intent": "herb_query",
+    "score": 9.0
+  },
+  {
+    "id": 11,
+    "query": "黄芪产地在哪里",
+    "intent": "out_of_domain",
+    "score": 0.0
+  },
+  {
+    "id": 12,
+    "query": "茯苓怎么配伍使用",
+    "intent": "herb_query",
+    "score": 2.0
+  },
+  {
+    "id": 13,
+    "query": "陈皮的功效主治",
+    "intent": "herb_query",
+    "score": 7.0
+  },
+  {
+    "id": 14,
+    "query": "丹参归什么经",
+    "intent": "herb_query",
+    "score": 9.0
+  },
+  {
+    "id": 15,
+    "query": "连翘有哪些别名",
+    "intent": "herb_query",
+    "score": 9.0
+  },
+  {
+    "id": 16,
+    "query": "何首乌有什么副作用",
+    "intent": "herb_query",
+    "score": 0.0
+  },
+  {
+    "id": 17,
+    "query": "咳嗽痰多吃什么药",
+    "intent": "symptom_query",
+    "score": 9.0
+  },
+  {
+    "id": 18,
+    "query": "失眠多梦怎么调理",
+    "intent": "symptom_query",
+    "score": 9.0
+  },
+  {
+    "id": 19,
+    "query": "头痛发热恶寒怎么办",
+    "intent": "symptom_query",
+    "score": 8.0
+  },
+  {
+    "id": 20,
+    "query": "腹痛腹泻消化不良",
+    "intent": "symptom_query",
+    "score": 7.0
+  },
+  {
+    "id": 21,
+    "query": "咽喉肿痛用什么药",
+    "intent": "symptom_query",
+    "score": 9.0
+  },
+  {
+    "id": 22,
+    "query": "腰膝酸软怎么回事",
+    "intent": "symptom_query",
+    "score": 9.0
+  },
+  {
+    "id": 23,
+    "query": "皮肤湿疹瘙痒怎么治",
+    "intent": "symptom_query",
+    "score": 10.0
+  },
+  {
+    "id": 24,
+    "query": "月经不调吃什么调理",
+    "intent": "symptom_query",
+    "score": 7.0
+  },
+  {
+    "id": 25,
+    "query": "胃胀消化不良怎么解决",
+    "intent": "symptom_query",
+    "score": 9.0
+  },
+  {
+    "id": 26,
+    "query": "头晕目眩是什么原因",
+    "intent": "symptom_query",
+    "score": 9.0
+  },
+  {
+    "id": 27,
+    "query": "今天天气怎么样",
+    "intent": "out_of_domain",
+    "score": 10.0
+  },
+  {
+    "id": 28,
+    "query": "帮我写一首诗",
+    "intent": "out_of_domain",
+    "score": 10.0
+  },
+  {
+    "id": 29,
+    "query": "什么是机器学习",
+    "intent": "out_of_domain",
+    "score": 10.0
+  },
+  {
+    "id": 30,
+    "query": "明天的股票行情怎么样",
+    "intent": "out_of_domain",
+    "score": 10.0
+  }
+]

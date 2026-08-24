@@ -1,0 +1,20 @@
+[project]
+name = "herb-rag"
+version = "1.0.0"
+description = "本草纲目 RAG 智能问答系统"
+requires-python = ">=3.11"
+dependencies = [
+    "chromadb",
+    "rank-bm25",
+    "jieba",
+    "dashscope",
+    "opencc-python-reimplemented",
+    "python-dotenv",
+    "fastapi",
+    "uvicorn[standard]",
+    "jinja2",
+    "langgraph",
+    "python-multipart",
+]
+
+[tool.uv]

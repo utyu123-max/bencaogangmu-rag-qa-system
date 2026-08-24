@@ -1,0 +1,14 @@
+version: "3.9"
+
+services:
+  herb-rag:
+    build: .
+    container_name: herb-rag
+    ports:
+      - "7862:7862"
+    env_file:
+      - .env
+    volumes:
+      # 向量数据库持久化：数据不在镜像里，用挂载卷保持容器重启不丢
+      - ./vector_db:/app/vector_db
+    restart: unless-stopped
