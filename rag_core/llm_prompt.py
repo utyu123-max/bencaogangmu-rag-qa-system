@@ -31,6 +31,59 @@ def strip_markdown(text: str) -> str:
     text = re.sub(r'\n{3,}', '\n\n', text)
     return text.strip()
 
+
+def strip_compare_section(text: str) -> str:
+    """兜底清洗：用户未主动要求对比时，移除模型自行追加的"对比说明"段落"""
+    text = re.sub(r'^\s*对比说明\s*[:：]?.*$', '', text, flags=re.MULTILINE)
+    text = re.sub(r'\n{3,}', '\n\n', text)
+    return text.strip()
+
+
+def _clean_stream_chunk(text: str) -> str:
+    """
+    流式分片清洗：去掉 markdown 标记，但**必须保留换行和空白**。
+    注意不能用 strip_markdown()——它末尾会 .strip()，会把分片开头的 "\n\n" 吃掉，
+    导致上一段的结尾和下一段的表头【药材名】粘成一行。
+    """
+    text = text.replace('**', '')
+    text = re.sub(r'^#{1,6}\s+', '', text, flags=re.MULTILINE)
+    text = re.sub(r'^[-■◆>]\s+', '', text, flags=re.MULTILINE)
+    text = re.sub(r'【片段\d+】', '', text)
+    return text
+
+
+def _apply_name_map(text: str, rename_map: dict[str, str] | None) -> str:
+    """把【古籍标准名】换成【用户询问的药材名】，如【忍冬】→【金银花】"""
+    if not text or not rename_map:
+        return text
+    for std, user in rename_map.items():
+        if std != user:
+            text = text.replace(f"【{std}】", f"【{user}】")
+    return text
+
+
+def build_display_name_map(herb_names: list[str] | None) -> dict[str, str]:
+    """
+    构建「古籍标准名 → 用户询问名」映射，用于分段表头。
+    用户问"金银花"，古籍 chunk 里写的是"忍冬"，表头要按用户说法显示【金银花】。
+    """
+    if not herb_names:
+        return {}
+    try:
+        from rag_core.service import _to_standard_name  # 延迟导入，避免模块循环依赖
+    except Exception:
+        return {}
+    mapping: dict[str, str] = {}
+    for h in herb_names:
+        try:
+            std = _to_standard_name(h)
+        except Exception:
+            continue
+        for name in str(std).split():
+            if name and name != h:
+                mapping[name] = h
+    return mapping
+
 # ====== 医疗免责声明 ======
 MEDICAL_DISCLAIMER = "\n\n温馨提示：以上内容仅为明代《本草纲目》古籍文献记载，不构成任何医疗诊断或用药建议。身体不适请到正规医疗机构就诊，切勿自行抓药。"
 
@@ -114,7 +167,28 @@ FOCUS_PROMPT = """{format_rules}
 请针对用户的问题，用简洁专业的一句话或一小段回答。比如用户问"人参别名"，就只输出"别名：神草、人薓、黄参……"，不要附带形态、主治等其他内容。"""
 
 
-# 多药材对比/并列查询模板（用户同时问多味药材）
+# 用户主动要求"对比"的信号词
+# 只有用户明确表达对比意图时，才允许输出对比说明；
+# 默认的并列查询（如"甘草的别名和金银花的作用"）只逐药陈述，不做对比。
+COMPARE_TRIGGER_WORDS = (
+    "对比", "比较", "区别", "差别", "差异", "异同", "不同",
+    "哪个更", "哪个好", "谁更", "相比", "比起来", "vs",
+)
+
+# 两种情况二选一注入，避免"对比说明"这个词同时出现在正反两条规则里让模型犯迷糊
+COMPARE_RULE = ("- 对比说明（必须输出）：用户明确要求对比，请在分药材说明之后**另起一段**，"
+                "以\"对比说明：\"开头，简要指出各药在功效/性质上的异同\n")
+NO_COMPARE_RULE = ("- 用户没有要求对比，**禁止输出\"对比说明\"**，也不要评价各药的高下优劣，"
+                   "只逐药陈述用户问到的信息")
+
+
+def wants_comparison(query: str) -> bool:
+    """判断用户是否明确提出了药材之间的对比需求"""
+    q = (query or "").lower()
+    return any(w in q for w in COMPARE_TRIGGER_WORDS)
+
+
+# 多药材并列查询模板（用户同时问多味药材）
 COMPARE_PROMPT = """{format_rules}
 
 用户同时查询了多味药材，请根据以下《本草纲目》原文，**只针对用户问到的方面**，分别输出每味药材的相关信息。
@@ -124,13 +198,29 @@ COMPARE_PROMPT = """{format_rules}
 
 用户查询：{query}
 
-请按以下结构输出：
-- 分药材逐条说明（每味药一个段落，用"【药材名】"开头）
-- 每味药只输出用户问题中涉及的那个方面（如用户问功效就只写功效），**不要罗列别名/形态/气味/主治/附方/禁忌等无关字段**
-- 对比说明：如适用，简要指出各药在功效/性质上的异同
-- 只输出原文记载的内容，信息不足处写"未载"
+请按以下结构输出（每味药与用户问的方面一一对应，不要串行错位）：
+- 分药材逐条说明：**每味药单独成段，段与段之间空一行**，段首用"【药材名】"开头
+- 每味药只写用户问到的那味药的那个方面，问什么答什么
+  例如用户问"金银花的别名和人参的功效"，就输出形如：
+  【金银花】别名：……
+
+  【人参】主治：……
+- 不要罗列别名/形态/气味/主治/附方/禁忌等用户没问的字段
+{name_rule}{extra_rule}- 只输出原文记载的内容，信息不足处写"未载"
 - 不要在回答中混淆不同药材的信息，务必一一对应
-- 只输出检索原文中出现过的药材，**不要编造或额外列举其他药材**"""
+- 只输出检索原文中出现过的药材，**不要编造或额外列举其他药材**
+{no_compare_rule}"""
+
+
+def build_name_rule(rename_map: dict[str, str] | None) -> str:
+    """生成"分段标题用用户询问名"的规则文本（仅当用户用了别名提问时才有内容）"""
+    if not rename_map:
+        return ""
+    items = "；".join(
+        f"用户问「{user}」→ 标题写【{user}】（不要写成古籍正名「{std}」）"
+        for std, user in rename_map.items()
+    )
+    return f"- 分段标题必须用**用户询问的药材名**，不要用古籍正名：{items}\n"
 
 
 def build_context_text(chunks: list[dict]) -> str:
@@ -143,13 +233,11 @@ def build_context_text(chunks: list[dict]) -> str:
     return "\n\n---\n\n".join(parts)
 
 
-def generate_answer(query: str, chunks: list[dict],
-                    intent: str, herb_names: list[str] | None = None, sub_intent: list[str] | None = None) -> str:
-    """调用 LLM 生成回答"""
-    context = build_context_text(chunks)
-
+def _select_template(query: str, intent: str,
+                     herb_names: list[str] | None, sub_intent: list[str] | None):
+    """统一的模板选择 + 规则注入，保证流式/非流式两条路径行为一致"""
     if intent == "herb_query" and herb_names and len(herb_names) >= 2:
-        template = COMPARE_PROMPT  # 多药材对比查询
+        template = COMPARE_PROMPT  # 多药材并列查询
     elif intent == "herb_query" and sub_intent:
         template = FOCUS_PROMPT  # 聚焦查询
     elif intent == "herb_query":
@@ -157,11 +245,25 @@ def generate_answer(query: str, chunks: list[dict],
     else:
         template = SYMPTOM_QUERY_PROMPT
 
-    prompt = template.format(
-        format_rules=FORMAT_RULES,
-        context=context,
-        query=query,
-    )
+    # 用户要求对比 → 强制输出对比段；否则明确禁止
+    asked_compare = wants_comparison(query)
+    rules = {
+        "format_rules": FORMAT_RULES,
+        "extra_rule": COMPARE_RULE if asked_compare else "",
+        "no_compare_rule": "" if asked_compare else NO_COMPARE_RULE,
+        # 分段标题用"用户询问的药材名"，而不是古籍正名（如问"金银花"不写"忍冬"）
+        "name_rule": build_name_rule(build_display_name_map(herb_names)),
+    }
+    return template, rules
+
+
+def generate_answer(query: str, chunks: list[dict],
+                    intent: str, herb_names: list[str] | None = None, sub_intent: list[str] | None = None) -> str:
+    """调用 LLM 生成回答"""
+    context = build_context_text(chunks)
+
+    template, rules = _select_template(query, intent, herb_names, sub_intent)
+    prompt = template.format(context=context, query=query, **rules)
 
     try:
         resp = Generation.call(
@@ -178,6 +280,13 @@ def generate_answer(query: str, chunks: list[dict],
 
     # 后处理：洗掉模型顽固输出的 markdown 格式
     answer = strip_markdown(answer)
+
+    # 兜底：表头若仍写成古籍正名（【忍冬】），替换成用户询问的药材名（【金银花】）
+    answer = _apply_name_map(answer, build_display_name_map(herb_names))
+
+    # 兜底：用户没要求对比，就删掉模型自行追加的"对比说明"
+    if not wants_comparison(query):
+        answer = strip_compare_section(answer)
 
     # 追加安全提示
     answer += MEDICAL_DISCLAIMER
@@ -197,24 +306,53 @@ def build_prompt_for_stream(query: str, chunks: list[dict],
     """构建 prompt（复用生成逻辑的模板选择），供流式调用"""
     context = build_context_text(chunks)
 
-    if intent == "herb_query" and herb_names and len(herb_names) >= 2:
-        template = COMPARE_PROMPT
-    elif intent == "herb_query" and sub_intent:
-        template = FOCUS_PROMPT
-    elif intent == "herb_query":
-        template = HERB_QUERY_PROMPT
-    else:
-        template = SYMPTOM_QUERY_PROMPT
-
-    return template.format(
-        format_rules=FORMAT_RULES,
-        context=context,
-        query=query
-    )
+    template, rules = _select_template(query, intent, herb_names, sub_intent)
+    return template.format(context=context, query=query, **rules)
 
 
-def generate_stream(prompt: str):
-    """流式生成器：逐段 yield LLM 输出"""
+def _marker_overlap_len(text: str, marker: str) -> int:
+    """返回 text 末尾与 marker 前缀重合的长度（用于跨 chunk 匹配标记，避免截断半个标记）"""
+    for k in range(min(len(marker) - 1, len(text)), 0, -1):
+        if text.endswith(marker[:k]):
+            return k
+    return 0
+
+
+_HOLD_MAX = 40  # 表头"【"迟迟不闭合时的安全阀：超过这么多字符就直接吐出，避免卡住不输出
+
+
+def _split_safe(pending: str, rename_map: dict[str, str] | None,
+                watch_compare: bool) -> tuple[str, str]:
+    """
+    从缓冲区切出可以安全输出的部分，返回 (可输出文本, 继续缓冲的文本)。
+    需要继续缓冲的两种情况：
+    1. 末尾有未闭合的"【"（表头可能被拆到下一个分片，等闭合后再做名称替换）
+    2. 末尾字符可能是"对比说明"标记的前缀（避免把一个标记拆开漏掉）
+    """
+    hold = 0
+    last_open = pending.rfind("【")
+    if last_open != -1 and pending.find("】", last_open) == -1:
+        hold = len(pending) - last_open
+    if watch_compare:
+        hold = max(hold, _marker_overlap_len(pending, "对比说明"))
+    if hold > _HOLD_MAX:  # 安全阀
+        hold = 0
+    if hold >= len(pending):
+        return "", pending
+    emit = pending[:len(pending) - hold]
+    return _apply_name_map(emit, rename_map), pending[len(pending) - hold:]
+
+
+def generate_stream(prompt: str, drop_compare: bool = False,
+                    rename_map: dict[str, str] | None = None):
+    """
+    流式生成器：逐段 yield LLM 输出。
+    - drop_compare=True（用户没主动要求对比）时，出现"对比说明"段落标记即截断
+    - rename_map：把表头【古籍正名】替换成【用户询问名】，如【忍冬】→【金银花】
+    分片会保留换行（不会把下一段的表头粘到上一段末尾），跨分片的表头会先缓冲再输出。
+    """
+    pending = ""
+    stopped = False
     try:
         resp = Generation.call(
             model=LLM_MODEL,
@@ -224,13 +362,34 @@ def generate_stream(prompt: str):
             incremental_output=True, #增量输出，每一段只返回新增文字
         )
         for chunk in resp:
-            if chunk.status_code == 200:
-                text = chunk.output.get("text", "")
-                if text:
-                    yield strip_markdown(text)
-            else:
+            if chunk.status_code != 200:
+                if pending:
+                    yield pending
+                    pending = ""
                 yield f"\n[错误: {chunk.message}]"
                 break
+            text = chunk.output.get("text", "")
+            if not text:
+                continue
+            pending += _clean_stream_chunk(text)
+
+            if drop_compare:
+                idx = pending.find("对比说明")
+                if idx != -1:  # 命中对比段标记，丢弃其后内容并结束
+                    head = pending[:idx].rstrip().rstrip("*").rstrip()
+                    head = _apply_name_map(head, rename_map)
+                    if head:
+                        yield head
+                    stopped = True
+                    pending = ""
+                    break
+
+            emit, pending = _split_safe(pending, rename_map, drop_compare)
+            if emit:
+                yield emit
+
+        if not stopped and pending:  # 收尾：吐出缓冲区剩余内容
+            yield pending
     except Exception as e:
         yield f"\n[异常: {str(e)}]"
 

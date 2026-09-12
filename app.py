@@ -13,7 +13,8 @@ from fastapi.responses import HTMLResponse, StreamingResponse
 from jinja2 import Environment, FileSystemLoader
 from rag_core.agent_graph import run_query
 from rag_core.service import classify_and_retrieve
-from rag_core.llm_prompt import build_prompt_for_stream, generate_stream, get_safety_suffix
+from rag_core.llm_prompt import (build_prompt_for_stream, generate_stream,
+                                 get_safety_suffix, wants_comparison, build_display_name_map)
 from schemas import QueryResult, QueryRequest, ChunkItem
 import asyncio
 #FastAPI 应用初始化
@@ -74,7 +75,11 @@ async def query_stream(request: Request, q: str = Form(...)):
         else:
             #调用前面封装的 Prompt 构造函数，生成给大模型的完整提示词。
             prompt = build_prompt_for_stream(query, chunks, intent, sub_intent, herb_names)
-            for text in generate_stream(prompt):
+            # 表头用用户询问的药材名（问"金银花"就写【金银花】，不写古籍正名【忍冬】）
+            rename_map = build_display_name_map(herb_names)
+            # 用户没主动要求对比时，流式输出中一旦出现"对比说明"段落即截断
+            for text in generate_stream(prompt, drop_compare=not wants_comparison(query),
+                                        rename_map=rename_map):
                 yield f"data: {json.dumps({'type': 'text', 'content': text}, ensure_ascii=False)}\n\n"
                 await asyncio.sleep(0)  # 让出控制权，保证非阻塞
 
